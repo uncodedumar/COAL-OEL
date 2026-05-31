@@ -1,15 +1,11 @@
-TITLE Student Performance Analytics System (MASM + Irvine32)
 
 INCLUDE Irvine32.inc
-
-; Define Constants
 MAX_STUDENTS     EQU 100
 CAT_EXCELLENT   EQU 1
 CAT_AVERAGE     EQU 2
 CAT_AT_RISK     EQU 3
 
 .data
-    ; ---- Database Storage (Parallel Arrays) ----
     studentIDs          DWORD MAX_STUDENTS DUP(0)
     attendanceData      DWORD MAX_STUDENTS DUP(0)  ; Percentages (0-100)
     quizMarks           DWORD MAX_STUDENTS DUP(0)  ; (0-100)
@@ -18,10 +14,8 @@ CAT_AT_RISK     EQU 3
     predictedCategories DWORD MAX_STUDENTS DUP(0)  ; 1=Excellent, 2=Average, 3=At Risk
     currentCount        DWORD 0                    ; Tracks active records
 
-    ; ---- UI & Menu Strings ----
-    menuStr BYTE "===================================================", 0dh, 0ah
-            BYTE "       STUDENT PERFORMANCE ANALYTICS SYSTEM        ", 0dh, 0ah
-            BYTE "===================================================", 0dh, 0ah
+    menuStr BYTE "       STUDENT PERFORMANCE ANALYTICS SYSTEM        ", 0dh, 0ah
+          
             BYTE "1. Add New Student Record", 0dh, 0ah
             BYTE "2. Display Complete Analytics Report", 0dh, 0ah
             BYTE "3. Search Student by ID", 0dh, 0ah
@@ -30,7 +24,6 @@ CAT_AT_RISK     EQU 3
             BYTE "6. Exit System", 0dh, 0ah
             BYTE "Enter your choice (1-6): ", 0
 
-    ; ---- Input Prompts ----
     promptID      BYTE "Enter Student ID (Positive Integer): ", 0
     promptAtt     BYTE "Enter Attendance Percentage (0-100): ", 0
     promptQuiz    BYTE "Enter Quiz Marks (0-100): ", 0
@@ -39,7 +32,6 @@ CAT_AT_RISK     EQU 3
     promptSearch  BYTE "Enter Student ID to Search: ", 0
     promptCatFilter BYTE "Enter Category to Filter (1=Excellent, 2=Average, 3=At Risk): ", 0
 
-    ; ---- Error & Validation Messages ----
     errMaxLimit   BYTE "Error: Database is full! Cannot add more records.", 0dh, 0ah, 0
     errDuplicate  BYTE "Error: Student ID already exists in the system.", 0dh, 0ah, 0
     errInvalidInp BYTE "Error: Invalid input range. Must be between 0 and 100.", 0dh, 0ah, 0
@@ -48,9 +40,8 @@ CAT_AT_RISK     EQU 3
     errOverflow   BYTE "Warning: Arithmetic overflow detected during calculations!", 0dh, 0ah, 0
     errInvalidCat BYTE "Error: Invalid category chosen.", 0dh, 0ah, 0
 
-    ; ---- Output Formatting Strings ----
-    lblReportHead BYTE "ID        | Att% | Quiz | Asgmt | Lab  | Calculated Avg | Category", 0dh, 0ah
-                  BYTE "------------------------------------------------------------------", 0dh, 0ah, 0
+
+    lblReportHead BYTE "ID        | Att% | Quiz | Asgmt | Lab  | Calculated Avg | Category", 0dh, 0ah, 0
     lblExcellent  BYTE "Excellent", 0
     lblAverage    BYTE "Average", 0
     lblAtRisk     BYTE "At Risk", 0
@@ -108,15 +99,9 @@ main PROC
         jmp catLoop
 main ENDP
 
-;------------------------------------------------------------------
-; AddStudentRecord
-; Prompts user for validation-checked values, maps to structures,
-; calculates dynamic prediction rating, and appends to data sets.
-;------------------------------------------------------------------
 AddStudentRecord PROC
     pushad
 
-    ; Check Max Limit
     mov eax, currentCount
     cmp eax, MAX_STUDENTS
     jb  roomAvailable
@@ -125,13 +110,12 @@ AddStudentRecord PROC
     jmp exitAdd
 
 roomAvailable:
-    ; Input Student ID
+ 
     mov edx, OFFSET promptID
     call WriteString
     call ReadInt
     mov ebx, eax ; Keep track of ID temporarily
 
-    ; Check Duplicate ID
     mov ecx, currentCount
     xor esi, esi
     cmp ecx, 0
@@ -149,7 +133,6 @@ dupError:
     jmp exitAdd
 
 idValidated:
-    ; Read and validate Attendance
 readAtt:
     mov edx, OFFSET promptAtt
     call WriteString
@@ -167,7 +150,6 @@ invalidAtt:
     call WriteString
     jmp readAtt
 
-    ; Read and validate Quiz Marks
 readQuiz:
     mov edx, OFFSET promptQuiz
     call WriteString
@@ -184,7 +166,6 @@ invalidQz:
     call WriteString
     jmp readQuiz
 
-    ; Read and validate Assignment Marks
 readAssign:
     mov edx, OFFSET promptAssign
     call WriteString
@@ -201,7 +182,6 @@ invalidAsg:
     call WriteString
     jmp readAssign
 
-    ; Read and validate Lab Marks
 readLab:
     mov edx, OFFSET promptLab
     call WriteString
@@ -219,18 +199,14 @@ invalidLab:
     jmp readLab
 
 completeInsertion:
-    ; Store ID safely now
     mov studentIDs[edi*4], ebx
 
-    ; Calculate Category via Prediction Subroutine
-    ; Inputs passed via registers: EAX=Att, EBX=Quiz, ECX=Assign, EDX=Lab
     mov eax, attendanceData[edi*4]
     mov ebx, quizMarks[edi*4]
     mov ecx, assignmentMarks[edi*4]
     mov edx, labScores[edi*4]
     call PredictCategoryProc
     
-    ; Save output Category
     mov predictedCategories[edi*4], eax
     
     inc currentCount ; Update system counts
@@ -240,13 +216,8 @@ exitAdd:
     ret
 AddStudentRecord ENDP
 
-;------------------------------------------------------------------
-; PredictCategoryProc
-; Takes variables via EAX, EBX, ECX, EDX. Returns category code in EAX.
-; Demonstrates internal register preservation and arithmetic check.
-;------------------------------------------------------------------
+
 PredictCategoryProc PROC
-    ; Save working registers used during logic checks
     push ebx
     push ecx
     push edx
@@ -254,12 +225,9 @@ PredictCategoryProc PROC
 
     mov esi, eax ; Store attendance reference safely in ESI
 
-    ; Check critical rule: If attendance < 75%, immediately mark "At Risk"
     cmp esi, 75
     jl  markAtRisk
 
-    ; Calculate cumulative dynamic mean score
-    ; Average = (Quiz + Assignment + Lab) / 3
     xor eax, eax
     add eax, ebx
     into ; Check overflow edge case on addition
@@ -272,7 +240,6 @@ PredictCategoryProc PROC
     mov ebx, 3
     div ebx ; EAX contains Academic Average
 
-    ; Run categorical classification thresholds
     cmp eax, 85
     jae markExcellent
     cmp eax, 60
@@ -296,10 +263,6 @@ finishPrediction:
     ret
 PredictCategoryProc ENDP
 
-;------------------------------------------------------------------
-; DisplayAnalyticsReport
-; Prints formatting-aligned layout metrics of system records
-;------------------------------------------------------------------
 DisplayAnalyticsReport PROC
     pushad
     
@@ -317,37 +280,31 @@ processPrinting:
     xor esi, esi
 
 printLoop:
-    ; Student ID
     mov eax, studentIDs[esi*4]
     call WriteDec
     mov edx, OFFSET lblSpacer
     call WriteString
 
-    ; Attendance
     mov eax, attendanceData[esi*4]
     call WriteDec
     mov edx, OFFSET lblDivider
     call WriteString
 
-    ; Quiz
     mov eax, quizMarks[esi*4]
     call WriteDec
     mov edx, OFFSET lblDivider
     call WriteString
 
-    ; Assignment
     mov eax, assignmentMarks[esi*4]
     call WriteDec
     mov edx, OFFSET lblDivider
     call WriteString
 
-    ; Lab
     mov eax, labScores[esi*4]
     call WriteDec
     mov edx, OFFSET lblDivider
     call WriteString
 
-    ; Calculate & Print Calculated Average for clarity
     push ecx
     mov eax, quizMarks[esi*4]
     add eax, assignmentMarks[esi*4]
@@ -361,7 +318,6 @@ printLoop:
     mov edx, OFFSET lblDivider
     call WriteString
 
-    ; Category Print Control Block
     mov eax, predictedCategories[esi*4]
     cmp eax, CAT_EXCELLENT
     je  prExcellent
@@ -389,10 +345,7 @@ exitReport:
     ret
 DisplayAnalyticsReport ENDP
 
-;------------------------------------------------------------------
-; SearchByID
-; Locates matching records instantly using target IDs.
-;------------------------------------------------------------------
+
 SearchByID PROC
     pushad
 
@@ -417,7 +370,6 @@ searchLoop:
     inc esi
     loop searchLoop
 
-    ; Checked all elements, no match
     mov edx, OFFSET errNotFound
     call WriteString
     jmp exitSearch
@@ -427,7 +379,6 @@ matchFound:
     mov edx, OFFSET lblReportHead
     call WriteString
     
-    ; Duplicate unified output rendering logic for unique index [ESI]
     mov eax, studentIDs[esi*4]
     call WriteDec
     mov edx, OFFSET lblSpacer
@@ -480,10 +431,6 @@ exitSearch:
     ret
 SearchByID ENDP
 
-;------------------------------------------------------------------
-; FilterByCategory
-; Traverses structure arrays printing matches for a target tier
-;------------------------------------------------------------------
 FilterByCategory PROC
     pushad
 
@@ -584,11 +531,7 @@ exitFilter:
     ret
 FilterByCategory ENDP
 
-;------------------------------------------------------------------
-; UpdateRecord
-; Searches for an existing ID, updates scores with range checks,
-; and recalibrates performance classifications.
-;------------------------------------------------------------------
+
 UpdateRecord PROC
     pushad
 
@@ -618,7 +561,6 @@ findUpdateLoop:
     jmp exitUpdate
 
 foundForUpdate:
-    ; ID match validated at tracking point ESI. Update inputs sequentially:
 uAtt:
     mov edx, OFFSET promptAtt
     call WriteString
@@ -680,7 +622,6 @@ badUlab:
     jmp uLab
 
 completeUpdate:
-    ; Recalculate dynamic prediction profiles
     mov eax, attendanceData[esi*4]
     mov ebx, quizMarks[esi*4]
     mov ecx, assignmentMarks[esi*4]
